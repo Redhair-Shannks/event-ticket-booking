@@ -10,6 +10,7 @@ import {
   type EventRepository,
   type EventSearchCriteria,
 } from '../domain/event.js';
+import { assertPositiveWholeNumber } from '../domain/quantity.js';
 
 /** Business rules for managing and browsing events. */
 export class EventService {
@@ -77,11 +78,7 @@ export class EventService {
    * @throws NotFoundError if there is no such event.
    */
   addSeats(id: number, seats: number): Event {
-    if (!Number.isInteger(seats) || seats < 1) {
-      throw new ValidationError(INVALID_SEATS_MESSAGE, [
-        { field: 'seats', message: INVALID_SEATS_MESSAGE },
-      ]);
-    }
+    assertPositiveWholeNumber(seats, 'seats', INVALID_SEATS_MESSAGE);
     const event = this.events.addSeats(id, seats);
     if (!event) {
       throw new NotFoundError(eventNotFoundMessage(id));

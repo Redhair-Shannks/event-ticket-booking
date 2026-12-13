@@ -1,18 +1,18 @@
 import {
   INVALID_TICKETS_MESSAGE,
-  isValidTicketCount,
   notEnoughSeatsMessage,
   type Booking,
   type BookingRepository,
 } from '../domain/booking.js';
 import type { Clock } from '../domain/clock.js';
-import { ConflictError, NotFoundError, ValidationError } from '../domain/errors.js';
+import { ConflictError, NotFoundError } from '../domain/errors.js';
 import {
   EVENT_STARTED_MESSAGE,
   eventNotFoundMessage,
   hasStarted,
   type EventRepository,
 } from '../domain/event.js';
+import { assertPositiveWholeNumber } from '../domain/quantity.js';
 import type { TransactionRunner } from '../domain/transactions.js';
 
 /** Business rules for booking tickets. */
@@ -33,11 +33,7 @@ export class BookingService {
    * @throws ConflictError if the event has started or has too few seats.
    */
   book(userId: number, eventId: number, tickets: number): Booking {
-    if (!isValidTicketCount(tickets)) {
-      throw new ValidationError(INVALID_TICKETS_MESSAGE, [
-        { field: 'tickets', message: INVALID_TICKETS_MESSAGE },
-      ]);
-    }
+    assertPositiveWholeNumber(tickets, 'tickets', INVALID_TICKETS_MESSAGE);
 
     const event = this.events.findById(eventId);
     if (!event) {

@@ -6,6 +6,7 @@ import {
   type EventSearchCriteria,
 } from '../../domain/event.js';
 import { hasWholeCents, toCents } from '../../domain/money.js';
+import { positiveWholeNumber } from './common.js';
 
 const requiredText = (label: string, max: number) =>
   z
@@ -65,10 +66,7 @@ export const createEventSchema = eventBody.transform(
 
 /** Body of POST /api/events/:id/add-seats. */
 export const addSeatsSchema = z.object({
-  seats: z
-    .number({ error: INVALID_SEATS_MESSAGE })
-    .int({ error: INVALID_SEATS_MESSAGE })
-    .min(1, { error: INVALID_SEATS_MESSAGE }),
+  seats: positiveWholeNumber(INVALID_SEATS_MESSAGE),
 });
 
 /** Query strings send empty values for blank form fields; treat them as absent. */

@@ -34,10 +34,6 @@ export interface BookingRepository {
 
 export const INVALID_TICKETS_MESSAGE = 'Tickets must be a whole number of at least 1';
 
-export function isValidTicketCount(tickets: number): boolean {
-  return Number.isInteger(tickets) && tickets >= 1;
-}
-
 /** Message for a request that asks for more seats than are left. */
 export function notEnoughSeatsMessage(seatsAvailable: number): string {
   if (seatsAvailable === 0) {
