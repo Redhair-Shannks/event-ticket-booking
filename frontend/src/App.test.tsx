@@ -1,4 +1,4 @@
-import { act, screen } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { SESSION_EXPIRED_EVENT } from './auth/tokenStore';
 import { aUser } from './test/factories';
@@ -16,7 +16,8 @@ describe('App routing and session handling', () => {
 
     expect(await screen.findByRole('heading', { name: /find your next night out/i })).toBeInTheDocument();
     expect(screen.getByText('Asha Rao')).toBeInTheDocument();
-    expect(api.listEvents).toHaveBeenCalled();
+    // The heading renders before the effect that fetches events has run.
+    await waitFor(() => expect(api.listEvents).toHaveBeenCalled());
   });
 
   it('hides the admin area from ordinary users', async () => {
