@@ -72,7 +72,7 @@ describe('Events dashboard', () => {
     const api = setup();
     await screen.findByText('3 events');
 
-    await userEvent.click(screen.getByRole('button', { name: /filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^filters/i }));
     await userEvent.type(screen.getByLabelText(/venue/i), 'Mumbai');
     await userEvent.type(screen.getByLabelText(/from date/i), '2030-03-01');
     await userEvent.type(screen.getByLabelText(/to date/i), '2030-03-31');
@@ -95,7 +95,7 @@ describe('Events dashboard', () => {
     const api = setup();
     await screen.findByText('3 events');
 
-    await userEvent.click(screen.getByRole('button', { name: /filters/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^filters/i }));
     await userEvent.type(screen.getByLabelText(/min price/i), '900');
     await userEvent.type(screen.getByLabelText(/max price/i), '100');
 
