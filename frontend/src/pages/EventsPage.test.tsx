@@ -116,4 +116,14 @@ describe('Events dashboard', () => {
     expect(await screen.findByText('3 events')).toBeInTheDocument();
     expect(screen.getByLabelText(/search by event name/i)).toHaveValue('');
   });
+
+  it('offers “Clear filters” only while a filter is set', async () => {
+    setup();
+    await screen.findByText('3 events');
+    expect(screen.queryByRole('button', { name: /clear filters/i })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Theatre' }));
+
+    expect(screen.getByRole('button', { name: /clear filters/i })).toBeInTheDocument();
+  });
 });
