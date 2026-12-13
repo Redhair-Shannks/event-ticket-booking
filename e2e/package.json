@@ -1,0 +1,13 @@
+{
+  "name": "event-ticket-booking-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser smoke test and README screenshots for the running app",
+  "scripts": {
+    "smoke": "node smoke.mjs",
+    "screenshots": "node screenshots.mjs ../docs/screenshots"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
