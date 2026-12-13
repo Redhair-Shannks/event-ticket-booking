@@ -150,7 +150,13 @@ describe('createApi', () => {
     const fetchFn = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse(200, {})));
     const api = createApi(clientWith(fetchFn, 't').client);
 
+    await api.register({ name: 'Asha', email: 'a@x.io', password: 'pw' });
+    await api.login({ email: 'a@x.io', password: 'pw' });
+    await api.me();
     await api.listEvents();
+    await api.createEvent({ code: 'C1', name: 'N', venue: 'V', category: 'comedy', startsAt: 'S', price: 1, seatsAvailable: 2 });
+    await api.updateEvent(5, { name: 'Renamed' });
+    await api.deleteEvent(5);
     await api.searchEvents({ ...EMPTY_FILTERS, venue: 'arena' });
     await api.bookTickets(5, 3);
     await api.addSeats(5, 50);
@@ -159,7 +165,13 @@ describe('createApi', () => {
 
     const calls = fetchFn.mock.calls.map(([url, init]) => `${init.method} ${url} ${init.body ?? ''}`.trim());
     expect(calls).toEqual([
+      'POST /api/auth/register {"name":"Asha","email":"a@x.io","password":"pw"}',
+      'POST /api/auth/login {"email":"a@x.io","password":"pw"}',
+      'GET /api/auth/me',
       'GET /api/events',
+      'POST /api/events {"code":"C1","name":"N","venue":"V","category":"comedy","startsAt":"S","price":1,"seatsAvailable":2}',
+      'PUT /api/events/5 {"name":"Renamed"}',
+      'DELETE /api/events/5',
       'GET /api/events/search?venue=arena',
       'POST /api/events/5/book {"tickets":3}',
       'POST /api/events/5/add-seats {"seats":50}',

@@ -1,6 +1,7 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { SESSION_EXPIRED_EVENT } from './auth/tokenStore';
+import { SESSION_EXPIRED_EVENT, tokenStore } from './auth/tokenStore';
 import { aUser } from './test/factories';
 import { renderApp } from './test/renderApp';
 
@@ -48,5 +49,25 @@ describe('App routing and session handling', () => {
     renderApp({ route: '/nowhere', user: aUser() });
 
     expect(await screen.findByRole('heading', { name: /page not found/i })).toBeInTheDocument();
+  });
+
+  it('logs out, forgetting the stored session', async () => {
+    renderApp({ route: '/', user: aUser() });
+
+    await userEvent.click(await screen.findByRole('button', { name: /log out/i }));
+
+    expect(await screen.findByRole('heading', { name: /welcome back/i })).toBeInTheDocument();
+    expect(tokenStore.get()).toBeNull();
+  });
+
+  it('opens a mobile menu that closes after choosing a page', async () => {
+    renderApp({ route: '/', user: aUser() });
+
+    await userEvent.click(await screen.findByRole('button', { name: /open menu/i }));
+    const menu = screen.getByRole('navigation', { name: /mobile/i });
+    await userEvent.click(within(menu).getByRole('link', { name: /my bookings/i }));
+
+    expect(await screen.findByRole('heading', { name: /my bookings/i })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: /mobile/i })).not.toBeInTheDocument();
   });
 });
