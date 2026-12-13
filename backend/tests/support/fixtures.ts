@@ -38,3 +38,33 @@ export async function signInAdmin(ctx: TestContext): Promise<Session> {
 export function bearer(token: string): { Authorization: string } {
   return { Authorization: `Bearer ${token}` };
 }
+
+/** A valid create-event request body, starting well after TEST_NOW. */
+export function eventPayload(overrides: Record<string, unknown> = {}) {
+  return {
+    code: 'ROCK-2030',
+    name: 'Rock Night',
+    venue: 'Arena Hall',
+    category: 'concert',
+    startsAt: '2030-03-01T19:30:00.000Z',
+    price: 49.99,
+    seatsAvailable: 100,
+    ...overrides,
+  };
+}
+
+/** Creates an event through the API as `admin` and returns the response body. */
+export async function createEvent(
+  ctx: TestContext,
+  admin: Session,
+  overrides: Record<string, unknown> = {},
+) {
+  const response = await request(ctx.app)
+    .post('/api/events')
+    .set(bearer(admin.token))
+    .send(eventPayload(overrides));
+  if (response.status !== 201) {
+    throw new Error(`createEvent failed: ${response.status} ${JSON.stringify(response.body)}`);
+  }
+  return response.body as { id: number; code: string; seatsAvailable: number; price: number };
+}
