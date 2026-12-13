@@ -150,4 +150,143 @@ describe('Events API', () => {
       expect(response.body).toEqual([]);
     });
   });
+
+  describe('GET /api/events/:id', () => {
+    it('returns a single event', async () => {
+      const event = await createEvent(ctx, admin);
+
+      const response = await request(ctx.app)
+        .get(`/api/events/${event.id}`)
+        .set(bearer(customer.token));
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual(event);
+    });
+
+    it('answers 404 for an unknown event', async () => {
+      const response = await request(ctx.app).get('/api/events/999').set(bearer(customer.token));
+
+      expect(response.status).toBe(404);
+      expect(response.body.error.message).toBe('Event 999 not found');
+    });
+
+    it.each(['abc', '0', '-3', '1.5'])('rejects the malformed id %s with a 400', async (id) => {
+      const response = await request(ctx.app).get(`/api/events/${id}`).set(bearer(customer.token));
+
+      expect(response.status).toBe(400);
+    });
+  });
+
+  describe('PUT /api/events/:id', () => {
+    const put = (session: Session, id: number, body: object) =>
+      request(ctx.app).put(`/api/events/${id}`).set(bearer(session.token)).send(body);
+
+    it('lets an admin change some of the details, keeping the rest', async () => {
+      const event = await createEvent(ctx, admin);
+
+      const response = await put(admin, event.id, { name: 'Rock Night II', price: 59.5 });
+
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ ...event, name: 'Rock Night II', price: 59.5 });
+    });
+
+    it('persists the change', async () => {
+      const event = await createEvent(ctx, admin);
+      await put(admin, event.id, { venue: 'Open Air Stage', seatsAvailable: 250 });
+
+      const response = await request(ctx.app)
+        .get(`/api/events/${event.id}`)
+        .set(bearer(customer.token));
+
+      expect(response.body).toMatchObject({ venue: 'Open Air Stage', seatsAvailable: 250 });
+    });
+
+    it('allows an event to keep its own code', async () => {
+      const event = await createEvent(ctx, admin, { code: 'KEEP-ME' });
+
+      const response = await put(admin, event.id, { code: 'keep-me', name: 'Renamed' });
+
+      expect(response.status).toBe(200);
+      expect(response.body.code).toBe('KEEP-ME');
+    });
+
+    it('rejects taking another event’s code', async () => {
+      await createEvent(ctx, admin, { code: 'TAKEN' });
+      const event = await createEvent(ctx, admin, { code: 'MINE' });
+
+      const response = await put(admin, event.id, { code: 'taken' });
+
+      expect(response.status).toBe(409);
+      expect(response.body.error.message).toBe('An event with code TAKEN already exists');
+    });
+
+    it('rejects moving the event into the past', async () => {
+      const event = await createEvent(ctx, admin);
+
+      const response = await put(admin, event.id, { startsAt: '2029-12-31T20:00:00Z' });
+
+      expect(response.status).toBe(400);
+    });
+
+    it('rejects an empty update', async () => {
+      const event = await createEvent(ctx, admin);
+
+      const response = await put(admin, event.id, {});
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toBe('Provide at least one field to update');
+    });
+
+    it('validates the fields it is given', async () => {
+      const event = await createEvent(ctx, admin);
+
+      const response = await put(admin, event.id, { price: -10 });
+
+      expect(response.status).toBe(400);
+      expect(response.body.error.details[0].field).toBe('price');
+    });
+
+    it('answers 404 for an unknown event', async () => {
+      const response = await put(admin, 999, { name: 'Ghost' });
+
+      expect(response.status).toBe(404);
+    });
+
+    it('is forbidden for non-admin users', async () => {
+      const event = await createEvent(ctx, admin);
+
+      const response = await put(customer, event.id, { name: 'Hacked' });
+
+      expect(response.status).toBe(403);
+    });
+  });
+
+  describe('DELETE /api/events/:id', () => {
+    const remove = (session: Session, id: number) =>
+      request(ctx.app).delete(`/api/events/${id}`).set(bearer(session.token));
+
+    it('lets an admin delete an event', async () => {
+      const event = await createEvent(ctx, admin);
+
+      const response = await remove(admin, event.id);
+
+      expect(response.status).toBe(204);
+      const after = await request(ctx.app).get(`/api/events/${event.id}`).set(bearer(admin.token));
+      expect(after.status).toBe(404);
+    });
+
+    it('answers 404 for an unknown event', async () => {
+      const response = await remove(admin, 999);
+
+      expect(response.status).toBe(404);
+    });
+
+    it('is forbidden for non-admin users', async () => {
+      const event = await createEvent(ctx, admin);
+
+      const response = await remove(customer, event.id);
+
+      expect(response.status).toBe(403);
+    });
+  });
 });
