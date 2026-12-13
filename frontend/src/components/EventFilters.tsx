@@ -1,6 +1,7 @@
 import { MapPin, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useState } from 'react';
 import { CATEGORIES, type Category, type EventFilters as Filters } from '../api/types';
+import { hasActiveFilters } from '../api/endpoints';
 import { cn } from '../lib/cn';
 import { CATEGORY_STYLES } from '../lib/categories';
 import { panelFilterCount } from '../lib/filters';
@@ -29,7 +30,7 @@ export function EventFilters({ filters, onChange, onClear, problem }: EventFilte
           <label htmlFor="event-search" className="sr-only">
             Search by event name
           </label>
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-500" />
+          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-4 z-10 size-5 -translate-y-1/2 text-slate-500" />
           <input
             id="event-search"
             type="search"
@@ -90,13 +91,15 @@ export function EventFilters({ filters, onChange, onClear, problem }: EventFilte
 
       {problem && <p className="text-sm text-amber-300">{problem}</p>}
 
-      <button
-        type="button"
-        onClick={onClear}
-        className="inline-flex items-center gap-1 text-sm text-slate-400 transition hover:text-white"
-      >
-        <X aria-hidden className="size-4" /> Clear filters
-      </button>
+      {hasActiveFilters(filters) && (
+        <button
+          type="button"
+          onClick={onClear}
+          className="inline-flex items-center gap-1 text-sm text-slate-400 transition hover:text-white"
+        >
+          <X aria-hidden className="size-4" /> Clear filters
+        </button>
+      )}
     </section>
   );
 }
