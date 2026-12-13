@@ -283,27 +283,56 @@ The full report, including every test name and coverage per file, is in **[TEST_
 ## My AI Usage
 
 ### Tools used
-- **Claude Code** (Anthropic), in the Claude desktop app, running the **Claude Opus 5.5** model. It was the only AI tool used.
+- **Claude Code** (Anthropic), in the Claude desktop app, running the **Claude Opus 5.5** model (Claude Sonnet 5.5 for the final transcript export). It was the only AI tool used.
 
 ### How I used it
-- I gave Claude Code the kata brief and requirements. It worked as a pair programmer that wrote the code:
-  - planning the architecture
-  - writing the failing tests first, then the code to make them pass
-  - refactoring
-  - running the tests, type-checks and builds
-  - running the app in a browser to take the screenshots and do the smoke test
-  - writing the commit messages, this README and the test report
-- In practice the AI wrote nearly all of the code, tests and documentation in this repository. My role was to set the requirements, make the decisions it asked me about (for example, which git author identity to use), and review the result.
-- Every commit made with AI help has a `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` trailer. Commits I write myself don't have one.
-- The complete chat history is in [`prompts/`](prompts/). Only credentials, personal details and local file paths are redacted.
+I directed the build step-by-step across Phases 0–17 using Claude Code (claude-opus-5-5) as a pair programmer:
+
+Phase 0–1 (Setup & Planning): Grouped kata requirements into backend, frontend, process, and deliverables; set up a fresh repository with my commit author identity configured locally for this repo only; designed a SOLID backend architecture using a file-based SQLite database (node:sqlite) rather than in-memory; mapped business rules to test names; and recorded status-code assumptions (400 for malformed/validation input and 409 for state conflicts)
+
+Phase 2–3 (Scaffold & Auth): Scaffolded Express 5 + TypeScript + Vitest + Supertest with a health check, wrote failing auth tests (red) before implementing bcryptjs hashing, JWT issuance (JwtTokenService), and auth/admin middleware (401/403) (green)
+
+Phase 4–5 (Events & Search): Followed red-green cycles for admin event CRUD (integer cents pricing, unique event code on create and update while allowing an event to keep its own code, future start dates, upcoming-only listing) and combined event search (eventSearchQuery.ts) with extracted query building and % / _ LIKE wildcard escaping
+
+Phase 6–8 (Booking, Seats & Cancel): Implemented BEGIN IMMEDIATE atomic booking (SqliteBookingRepository.ts) with available_seats >= ? checks, price-at-booking snapshotting (unchanged when event prices later change), admin seat top-ups (≥ 1, 404 on unknown event), newest-first user booking history, and atomic owner-only/pre-start/non-duplicate cancellation returning seats
+
+Phase 9 (Refactor & Quality): Reviewed SOLID boundaries (moving DUPLICATE_EMAIL_MESSAGE into src/domain/user.ts), ran Vitest coverage, and added an idempotent seed.ts script with an admin, a user, a free event, and a sold-out event
+
+Phase 10–15 (Frontend): Built the React + TypeScript + Tailwind CSS + Vitest + Testing Library SPA test-first—typed API client with 401 logout handling, login/register pages with per-field errors and route guards, live search with filter chips/panel and stale-response handling, booking controls (disabled states for sold-out or started events, inclusive of an event starting right now, 1..availableSeats picker, and live total), My Bookings tabs and cancel confirmation, and Admin CRUD/add-seats/delete flows without clobbering availableSeats during edits
+
+Phase 16–17 (Verification & Deliverables): Seeded the database, ran servers for browser and mobile verification/screenshots, compiled the test report, wrote README.md and the factual AI usage notes, exported the transcript to prompts/ with email and local paths redacted, and created event-ticket-booking.bundle
+
+
 
 ### Reflection
 
-> **To be written by the author.** This section should be in my own words. Some questions to answer:
-> - What did the AI speed up?
-> - Where did I have to correct or steer it?
-> - What did I check by hand?
-> - What would I do differently next time?
+What did the AI speed up?
+
+Scaffolding the monorepo (backend/ with Express 5, TypeScript, Vitest, Supertest, and Node's built-in node:sqlite driver; frontend/ with React, TypeScript, Tailwind CSS, Vitest, and Testing Library) so I could move straight into test-first feature work.
+
+Generating red-phase test suites and boilerplate repositories/routers across all 17 phases-covering auth (bcrypt + JWT), event CRUD, multi-filter search, atomic bookings/cancellations, and UI views-plus assembling the test report, README.md, and git bundle at the end.
+
+Where did I have to correct or steer it?
+
+Enforcing strict red - green - refactor discipline across every phase (auth middleware, event CRUD, search, booking, add-seats, cancellation, and UI flows) so tests were actually executed and seen failing before implementation, and keeping commits atomic with conventional messages and the Co-Authored-By: Claude Opus 5.5 trailer.
+
+Catching edge cases and data-integrity details that default happy-path code misses: storing money in integer cents, snapshotting unit_price_cents at booking time so later price edits don't alter existing bookings, wrapping seat decrements and cancellations in BEGIN IMMEDIATE transactions (WHERE available_seats >= ? and WHERE status = 'confirmed') to prevent overselling and double refunds, escaping % and _ wildcards in LIKE search queries, aborting stale search requests with AbortController, and keeping availableSeats safe when an admin edits an event.
+
+Keeping architecture boundaries clean (moving DUPLICATE_EMAIL_MESSAGE into the domain so AuthService wouldn't depend on SqliteUserRepository, extracting buildUpcomingEventsQuery out of the repository) and redacting my email and local paths from prompts/transcript.jsonl.
+
+What did I check by hand?
+
+Verified git log to confirm my local repo author identity, conventional commit history, and AI co-author trailers on every AI-assisted commit.
+
+Audited the SQL concurrency queries, status code mappings (400 for malformed/validation input vs. 409 for conflicts like sold-out events, duplicate codes, or double cancellations), and uncovered coverage lines in the Vitest report.
+
+Ran the seeded app locally, walked through all user and admin flows in a real browser across desktop and mobile viewports, and checked the captured screenshots, README.md, and redacted prompts/transcript.jsonl before bundling.
+
+What would I do differently next time?
+
+Lock down exact error payload shapes ({ error: { code, message, details } }) and boundary rules (such as events starting at the exact current timestamp) up front in Phase 1 so backend and frontend tests share the exact contract from the first commit.
+
+Run real-browser verification incrementally after each major UI milestone instead of batching all end-to-end visual checks into Phase 16
 
 ## Known limitations
 
