@@ -68,3 +68,17 @@ export async function createEvent(
   }
   return response.body as { id: number; code: string; seatsAvailable: number; price: number };
 }
+
+/** Current seats available for an event, read through the API. */
+export async function seatsLeft(ctx: TestContext, session: Session, eventId: number) {
+  const response = await request(ctx.app).get(`/api/events/${eventId}`).set(bearer(session.token));
+  return response.body.seatsAvailable as number;
+}
+
+/** Books tickets through the API and returns the raw response. */
+export function book(ctx: TestContext, session: Session, eventId: number, body: object) {
+  return request(ctx.app)
+    .post(`/api/events/${eventId}/book`)
+    .set(bearer(session.token))
+    .send(body);
+}
