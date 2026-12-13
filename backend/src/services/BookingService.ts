@@ -1,11 +1,14 @@
 import {
+  ALREADY_CANCELLED_MESSAGE,
+  bookingNotFoundMessage,
+  CANCEL_AFTER_START_MESSAGE,
   INVALID_TICKETS_MESSAGE,
   notEnoughSeatsMessage,
   type Booking,
   type BookingRepository,
 } from '../domain/booking.js';
 import type { Clock } from '../domain/clock.js';
-import { ConflictError, NotFoundError } from '../domain/errors.js';
+import { ConflictError, ForbiddenError, NotFoundError } from '../domain/errors.js';
 import {
   EVENT_STARTED_MESSAGE,
   eventNotFoundMessage,
@@ -63,5 +66,44 @@ export class BookingService {
         bookedAt: now,
       });
     });
+  }
+
+  /** The user's bookings (confirmed and cancelled), newest first. */
+  listForUser(userId: number): Booking[] {
+    return this.bookings.listByUser(userId);
+  }
+
+  /**
+   * Cancels a booking and returns its tickets to the event, atomically.
+   *
+   * @throws NotFoundError if the booking does not exist.
+   * @throws ForbiddenError if `userId` did not make the booking.
+   * @throws ConflictError if it is already cancelled or the event has started.
+   */
+  cancel(userId: number, bookingId: number): Booking {
+    const booking = this.bookings.findById(bookingId);
+    if (!booking) {
+      throw new NotFoundError(bookingNotFoundMessage(bookingId));
+    }
+    if (booking.userId !== userId) {
+      throw new ForbiddenError('You can only cancel your own bookings');
+    }
+    if (booking.status === 'cancelled') {
+      throw new ConflictError(ALREADY_CANCELLED_MESSAGE);
+    }
+
+    const now = this.clock.now();
+    if (hasStarted(booking.event, now)) {
+      throw new ConflictError(CANCEL_AFTER_START_MESSAGE);
+    }
+
+    this.transactions.run(() => {
+      // The status guard stops a concurrent second cancel returning seats twice.
+      if (!this.bookings.markCancelled(bookingId, now)) {
+        throw new ConflictError(ALREADY_CANCELLED_MESSAGE);
+      }
+      this.events.addSeats(booking.eventId, booking.tickets);
+    });
+    return this.bookings.findById(bookingId)!;
   }
 }

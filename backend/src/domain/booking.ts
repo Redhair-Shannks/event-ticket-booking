@@ -30,9 +30,23 @@ export type NewBooking = Pick<
 export interface BookingRepository {
   create(booking: NewBooking): Booking;
   findById(id: number): Booking | undefined;
+  /** A user's bookings, most recently booked first. */
+  listByUser(userId: number): Booking[];
+  /**
+   * Flips a confirmed booking to cancelled in one atomic step.
+   * Returns false (and changes nothing) if it was not confirmed.
+   */
+  markCancelled(id: number, cancelledAt: Date): boolean;
+}
+
+export function bookingNotFoundMessage(id: number): string {
+  return `Booking ${id} not found`;
 }
 
 export const INVALID_TICKETS_MESSAGE = 'Tickets must be a whole number of at least 1';
+export const ALREADY_CANCELLED_MESSAGE = 'This booking is already cancelled';
+export const CANCEL_AFTER_START_MESSAGE =
+  'This booking can no longer be cancelled because the event has started';
 
 /** Message for a request that asks for more seats than are left. */
 export function notEnoughSeatsMessage(seatsAvailable: number): string {

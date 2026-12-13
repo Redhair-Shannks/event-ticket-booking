@@ -57,6 +57,23 @@ export class SqliteBookingRepository implements BookingRepository {
       | undefined;
     return row && toBooking(row);
   }
+
+  listByUser(userId: number): Booking[] {
+    const rows = this.db
+      .prepare(`${SELECT_WITH_EVENT} WHERE b.user_id = ? ORDER BY b.booked_at DESC, b.id DESC`)
+      .all(userId) as unknown as BookingRow[];
+    return rows.map(toBooking);
+  }
+
+  markCancelled(id: number, cancelledAt: Date): boolean {
+    const result = this.db
+      .prepare(
+        `UPDATE bookings SET status = 'cancelled', cancelled_at = ?
+         WHERE id = ? AND status = 'confirmed'`,
+      )
+      .run(cancelledAt.toISOString(), id);
+    return result.changes === 1;
+  }
 }
 
 function toBooking(row: BookingRow): Booking {

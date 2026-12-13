@@ -49,6 +49,22 @@ describe('BookingService (paths HTTP tests cannot reach)', () => {
     expect(() => service.book(1, event.id, 2)).toThrow(ConflictError);
   });
 
+  it('does not return seats twice when a concurrent cancel got there first', () => {
+    db.prepare("INSERT INTO users (name, email, password_hash) VALUES ('U', 'u@x.io', 'h')").run();
+    const events = new SqliteEventRepository(db);
+    const booking = serviceWith(events, new SqliteBookingRepository(db)).book(1, event.id, 2);
+
+    class AlreadyCancelledRepository extends SqliteBookingRepository {
+      override markCancelled(): boolean {
+        return false;
+      }
+    }
+    const service = serviceWith(events, new AlreadyCancelledRepository(db));
+
+    expect(() => service.cancel(1, booking.id)).toThrow(ConflictError);
+    expect(events.findById(event.id)?.seatsAvailable).toBe(3);
+  });
+
   it('gives the seats back if the booking cannot be stored', () => {
     const events = new SqliteEventRepository(db);
     const service = serviceWith(events, new FailingBookingRepository(db));
