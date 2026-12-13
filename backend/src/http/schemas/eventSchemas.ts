@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { EVENT_CATEGORIES, type EventDetails } from '../../domain/event.js';
+import {
+  EVENT_CATEGORIES,
+  type EventDetails,
+  type EventSearchCriteria,
+} from '../../domain/event.js';
 import { hasWholeCents, toCents } from '../../domain/money.js';
 
 const requiredText = (label: string, max: number) =>
@@ -57,6 +61,73 @@ const eventBody = z.object({
 export const createEventSchema = eventBody.transform(
   ({ price, ...rest }): EventDetails => ({ ...rest, priceCents: price }),
 );
+
+/** Query strings send empty values for blank form fields; treat them as absent. */
+const blankToUndefined = (value: unknown) =>
+  typeof value === 'string' && value.trim() === '' ? undefined : value;
+
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * A search bound: either a calendar date (YYYY-MM-DD, read as UTC and
+ * widened to the start or end of that day) or an ISO date-time.
+ */
+const dateBound = (label: string, edge: 'start' | 'end') =>
+  z.preprocess(
+    blankToUndefined,
+    z
+      .union([z.iso.date(), z.iso.datetime({ offset: true })], {
+        error: `${label} must be a date (YYYY-MM-DD) or an ISO 8601 date-time`,
+      })
+      .transform((value) => {
+        if (!DATE_ONLY.test(value)) return new Date(value);
+        return new Date(`${value}T${edge === 'start' ? '00:00:00.000' : '23:59:59.999'}Z`);
+      })
+      .optional(),
+  );
+
+const priceBound = (label: string) =>
+  z.preprocess(
+    blankToUndefined,
+    z.coerce
+      .number({ error: `${label} must be a number` })
+      .min(0, { error: `${label} cannot be negative` })
+      .transform(toCents)
+      .optional(),
+  );
+
+const searchText = z.preprocess(blankToUndefined, z.string().trim().max(120).optional());
+
+/** Query string for GET /api/events/search, mapped to `EventSearchCriteria`. */
+export const searchEventsSchema = z
+  .object({
+    name: searchText,
+    venue: searchText,
+    category: z.preprocess(blankToUndefined, category.optional()),
+    from: dateBound('from', 'start'),
+    to: dateBound('to', 'end'),
+    minPrice: priceBound('minPrice'),
+    maxPrice: priceBound('maxPrice'),
+  })
+  .refine((q) => q.minPrice === undefined || q.maxPrice === undefined || q.minPrice <= q.maxPrice, {
+    error: 'minPrice cannot be greater than maxPrice',
+    path: ['minPrice'],
+  })
+  .refine((q) => !q.from || !q.to || q.from <= q.to, {
+    error: 'from cannot be later than to',
+    path: ['from'],
+  })
+  .transform(
+    (q): EventSearchCriteria => ({
+      name: q.name,
+      venue: q.venue,
+      category: q.category,
+      startsFrom: q.from,
+      startsTo: q.to,
+      minPriceCents: q.minPrice,
+      maxPriceCents: q.maxPrice,
+    }),
+  );
 
 /** Request body for updating an event: any non-empty subset of the fields. */
 export const updateEventSchema = eventBody

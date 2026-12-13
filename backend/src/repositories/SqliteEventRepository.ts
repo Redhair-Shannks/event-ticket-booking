@@ -77,11 +77,19 @@ export class SqliteEventRepository implements EventRepository {
   search(criteria: EventSearchCriteria): Event[] {
     const conditions: string[] = [];
     const params: SQLInputValue[] = [];
+    const where_ = (condition: string, value: SQLInputValue) => {
+      conditions.push(condition);
+      params.push(value);
+    };
 
-    if (criteria.startsFrom) {
-      conditions.push('starts_at >= ?');
-      params.push(criteria.startsFrom.toISOString());
-    }
+    // LIKE is case-insensitive for ASCII in SQLite; wildcards in user text are escaped.
+    if (criteria.name) where_(`name LIKE ? ESCAPE '\\'`, containsPattern(criteria.name));
+    if (criteria.venue) where_(`venue LIKE ? ESCAPE '\\'`, containsPattern(criteria.venue));
+    if (criteria.category) where_('category = ?', criteria.category);
+    if (criteria.startsFrom) where_('starts_at >= ?', criteria.startsFrom.toISOString());
+    if (criteria.startsTo) where_('starts_at <= ?', criteria.startsTo.toISOString());
+    if (criteria.minPriceCents !== undefined) where_('price_cents >= ?', criteria.minPriceCents);
+    if (criteria.maxPriceCents !== undefined) where_('price_cents <= ?', criteria.maxPriceCents);
 
     const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
     const rows = this.db
@@ -113,6 +121,11 @@ export class SqliteEventRepository implements EventRepository {
   delete(id: number): boolean {
     return this.db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0;
   }
+}
+
+/** `%text%` with LIKE's own wildcards (`%`, `_`) and the escape char escaped. */
+function containsPattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
 function toSqlValue(value: EventDetails[keyof EventDetails]): SQLInputValue {

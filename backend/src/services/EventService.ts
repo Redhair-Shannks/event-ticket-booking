@@ -7,6 +7,7 @@ import {
   type Event,
   type EventDetails,
   type EventRepository,
+  type EventSearchCriteria,
 } from '../domain/event.js';
 
 /** Business rules for managing and browsing events. */
@@ -29,7 +30,17 @@ export class EventService {
 
   /** Events that have not started yet, soonest first. */
   listUpcoming(): Event[] {
-    return this.events.search({ startsFrom: this.clock.now() });
+    return this.search({});
+  }
+
+  /**
+   * Upcoming events matching every given criterion, soonest first.
+   * A `startsFrom` in the past is raised to "now": started events can't be booked.
+   */
+  search(criteria: EventSearchCriteria): Event[] {
+    const now = this.clock.now();
+    const startsFrom = criteria.startsFrom && criteria.startsFrom > now ? criteria.startsFrom : now;
+    return this.events.search({ ...criteria, startsFrom });
   }
 
   /** @throws NotFoundError if there is no such event. */
