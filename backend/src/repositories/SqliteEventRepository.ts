@@ -75,26 +75,10 @@ export class SqliteEventRepository implements EventRepository {
   }
 
   search(criteria: EventSearchCriteria): Event[] {
-    const conditions: string[] = [];
-    const params: SQLInputValue[] = [];
-    const where_ = (condition: string, value: SQLInputValue) => {
-      conditions.push(condition);
-      params.push(value);
-    };
-
-    // LIKE is case-insensitive for ASCII in SQLite; wildcards in user text are escaped.
-    if (criteria.name) where_(`name LIKE ? ESCAPE '\\'`, containsPattern(criteria.name));
-    if (criteria.venue) where_(`venue LIKE ? ESCAPE '\\'`, containsPattern(criteria.venue));
-    if (criteria.category) where_('category = ?', criteria.category);
-    if (criteria.startsFrom) where_('starts_at >= ?', criteria.startsFrom.toISOString());
-    if (criteria.startsTo) where_('starts_at <= ?', criteria.startsTo.toISOString());
-    if (criteria.minPriceCents !== undefined) where_('price_cents >= ?', criteria.minPriceCents);
-    if (criteria.maxPriceCents !== undefined) where_('price_cents <= ?', criteria.maxPriceCents);
-
-    const where = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const filter = buildSearchFilter(criteria);
     const rows = this.db
-      .prepare(`SELECT * FROM events ${where} ORDER BY starts_at ASC, id ASC`)
-      .all(...params) as unknown as EventRow[];
+      .prepare(`SELECT * FROM events ${filter.whereClause} ORDER BY starts_at ASC, id ASC`)
+      .all(...filter.params) as unknown as EventRow[];
     return rows.map(toEvent);
   }
 
@@ -121,6 +105,35 @@ export class SqliteEventRepository implements EventRepository {
   delete(id: number): boolean {
     return this.db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0;
   }
+}
+
+interface SqlFilter {
+  whereClause: string;
+  params: SQLInputValue[];
+}
+
+/** Translates search criteria into a parameterised WHERE clause. */
+function buildSearchFilter(criteria: EventSearchCriteria): SqlFilter {
+  const conditions: [sql: string, param: SQLInputValue][] = [];
+
+  // LIKE is case-insensitive for ASCII in SQLite; wildcards in user text are escaped.
+  if (criteria.name) conditions.push([`name LIKE ? ESCAPE '\\'`, containsPattern(criteria.name)]);
+  if (criteria.venue) conditions.push([`venue LIKE ? ESCAPE '\\'`, containsPattern(criteria.venue)]);
+  if (criteria.category) conditions.push(['category = ?', criteria.category]);
+  if (criteria.startsFrom) conditions.push(['starts_at >= ?', criteria.startsFrom.toISOString()]);
+  if (criteria.startsTo) conditions.push(['starts_at <= ?', criteria.startsTo.toISOString()]);
+  if (criteria.minPriceCents !== undefined) {
+    conditions.push(['price_cents >= ?', criteria.minPriceCents]);
+  }
+  if (criteria.maxPriceCents !== undefined) {
+    conditions.push(['price_cents <= ?', criteria.maxPriceCents]);
+  }
+
+  return {
+    whereClause:
+      conditions.length > 0 ? `WHERE ${conditions.map(([sql]) => sql).join(' AND ')}` : '',
+    params: conditions.map(([, param]) => param),
+  };
 }
 
 /** `%text%` with LIKE's own wildcards (`%`, `_`) and the escape char escaped. */
