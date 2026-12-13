@@ -105,6 +105,17 @@ export class SqliteEventRepository implements EventRepository {
   delete(id: number): boolean {
     return this.db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0;
   }
+
+  reserveSeats(id: number, count: number): boolean {
+    // The WHERE guard makes check-and-decrement a single atomic statement.
+    const result = this.db
+      .prepare(
+        `UPDATE events SET seats_available = seats_available - ?, updated_at = ${NOW_SQL}
+         WHERE id = ? AND seats_available >= ?`,
+      )
+      .run(count, id, count);
+    return result.changes === 1;
+  }
 }
 
 interface SqlFilter {

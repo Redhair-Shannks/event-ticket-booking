@@ -53,7 +53,14 @@ export interface EventRepository {
   update(id: number, changes: Partial<EventDetails>): Event | undefined;
   /** Returns false if there was nothing to delete. */
   delete(id: number): boolean;
+  /**
+   * Takes `count` seats in one atomic step, only if that many are left.
+   * Returns false (and changes nothing) otherwise.
+   */
+  reserveSeats(id: number, count: number): boolean;
 }
+
+export const EVENT_STARTED_MESSAGE = 'This event has already started and can no longer be booked';
 
 export function eventNotFoundMessage(id: number): string {
   return `Event ${id} not found`;

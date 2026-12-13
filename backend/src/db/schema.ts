@@ -1,3 +1,4 @@
+import { BOOKING_STATUSES } from '../domain/booking.js';
 import { EVENT_CATEGORIES } from '../domain/event.js';
 
 const sqlList = (values: readonly string[]) => values.map((value) => `'${value}'`).join(', ');
@@ -31,4 +32,20 @@ export const SCHEMA = /* sql */ `
   );
 
   CREATE INDEX IF NOT EXISTS idx_events_starts_at ON events (starts_at);
+
+  CREATE TABLE IF NOT EXISTS bookings (
+    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id           INTEGER NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+    event_id          INTEGER NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+    tickets           INTEGER NOT NULL CHECK (tickets >= 1),
+    unit_price_cents  INTEGER NOT NULL CHECK (unit_price_cents >= 0),
+    total_price_cents INTEGER NOT NULL CHECK (total_price_cents = unit_price_cents * tickets),
+    status            TEXT    NOT NULL DEFAULT 'confirmed'
+                              CHECK (status IN (${sqlList(BOOKING_STATUSES)})),
+    booked_at         TEXT    NOT NULL,
+    cancelled_at      TEXT
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_bookings_user ON bookings (user_id, booked_at);
+  CREATE INDEX IF NOT EXISTS idx_bookings_event ON bookings (event_id);
 `;

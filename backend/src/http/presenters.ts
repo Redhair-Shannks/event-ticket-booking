@@ -2,6 +2,7 @@
  * Presenters shape domain objects into API responses, so the wire format is
  * decided in one place and internal fields never leak by accident.
  */
+import type { Booking } from '../domain/booking.js';
 import type { Event } from '../domain/event.js';
 import { fromCents } from '../domain/money.js';
 import type { User } from '../domain/user.js';
@@ -25,5 +26,28 @@ export function presentEvent(event: Event) {
     startsAt: event.startsAt.toISOString(),
     price: fromCents(event.priceCents),
     seatsAvailable: event.seatsAvailable,
+  };
+}
+
+export function presentBooking(booking: Booking) {
+  const { event } = booking;
+  return {
+    id: booking.id,
+    userId: booking.userId,
+    eventId: booking.eventId,
+    tickets: booking.tickets,
+    unitPrice: fromCents(booking.unitPriceCents),
+    totalPrice: fromCents(booking.totalPriceCents),
+    status: booking.status,
+    bookedAt: booking.bookedAt.toISOString(),
+    cancelledAt: booking.cancelledAt?.toISOString() ?? null,
+    event: {
+      id: event.id,
+      code: event.code,
+      name: event.name,
+      venue: event.venue,
+      category: event.category,
+      startsAt: event.startsAt.toISOString(),
+    },
   };
 }
