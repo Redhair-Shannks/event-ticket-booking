@@ -58,9 +58,12 @@ export interface EventRepository {
    * Returns false (and changes nothing) otherwise.
    */
   reserveSeats(id: number, count: number): boolean;
+  /** Adds `count` seats; returns undefined if the event does not exist. */
+  addSeats(id: number, count: number): Event | undefined;
 }
 
 export const EVENT_STARTED_MESSAGE = 'This event has already started and can no longer be booked';
+export const INVALID_SEATS_MESSAGE = 'Seats must be a whole number of at least 1';
 
 export function eventNotFoundMessage(id: number): string {
   return `Event ${id} not found`;

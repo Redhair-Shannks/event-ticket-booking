@@ -116,6 +116,16 @@ export class SqliteEventRepository implements EventRepository {
       .run(count, id, count);
     return result.changes === 1;
   }
+
+  addSeats(id: number, count: number): Event | undefined {
+    const result = this.db
+      .prepare(
+        `UPDATE events SET seats_available = seats_available + ?, updated_at = ${NOW_SQL}
+         WHERE id = ?`,
+      )
+      .run(count, id);
+    return result.changes === 0 ? undefined : this.findById(id);
+  }
 }
 
 interface SqlFilter {

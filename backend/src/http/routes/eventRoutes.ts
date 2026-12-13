@@ -4,6 +4,7 @@ import { requireRole } from '../authentication.js';
 import { parseIdParam } from '../params.js';
 import { presentEvent } from '../presenters.js';
 import {
+  addSeatsSchema,
   createEventSchema,
   searchEventsSchema,
   updateEventSchema,
@@ -44,6 +45,12 @@ export function eventRoutes(events: EventService, requireAuth: RequestHandler): 
   router.delete('/:id', adminOnly, (req, res) => {
     events.delete(parseIdParam(req.params.id));
     res.status(204).end();
+  });
+
+  router.post('/:id/add-seats', adminOnly, (req, res) => {
+    const id = parseIdParam(req.params.id);
+    const { seats } = parseInput(addSeatsSchema, req.body);
+    res.json(presentEvent(events.addSeats(id, seats)));
   });
 
   return router;

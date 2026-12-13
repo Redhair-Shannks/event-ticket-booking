@@ -3,6 +3,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../domain/errors.
 import {
   duplicateCodeMessage,
   eventNotFoundMessage,
+  INVALID_SEATS_MESSAGE,
   normaliseEventCode,
   type Event,
   type EventDetails,
@@ -68,6 +69,24 @@ export class EventService {
     }
 
     return this.events.update(id, { ...changes, ...(code && { code }) })!;
+  }
+
+  /**
+   * Releases more seats for sale.
+   * @throws ValidationError unless `seats` is a whole number ≥ 1.
+   * @throws NotFoundError if there is no such event.
+   */
+  addSeats(id: number, seats: number): Event {
+    if (!Number.isInteger(seats) || seats < 1) {
+      throw new ValidationError(INVALID_SEATS_MESSAGE, [
+        { field: 'seats', message: INVALID_SEATS_MESSAGE },
+      ]);
+    }
+    const event = this.events.addSeats(id, seats);
+    if (!event) {
+      throw new NotFoundError(eventNotFoundMessage(id));
+    }
+    return event;
   }
 
   /** @throws NotFoundError if there is no such event. */

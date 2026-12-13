@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   EVENT_CATEGORIES,
+  INVALID_SEATS_MESSAGE,
   type EventDetails,
   type EventSearchCriteria,
 } from '../../domain/event.js';
@@ -61,6 +62,14 @@ const eventBody = z.object({
 export const createEventSchema = eventBody.transform(
   ({ price, ...rest }): EventDetails => ({ ...rest, priceCents: price }),
 );
+
+/** Body of POST /api/events/:id/add-seats. */
+export const addSeatsSchema = z.object({
+  seats: z
+    .number({ error: INVALID_SEATS_MESSAGE })
+    .int({ error: INVALID_SEATS_MESSAGE })
+    .min(1, { error: INVALID_SEATS_MESSAGE }),
+});
 
 /** Query strings send empty values for blank form fields; treat them as absent. */
 const blankToUndefined = (value: unknown) =>
