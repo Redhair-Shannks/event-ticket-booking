@@ -1,7 +1,8 @@
 import type { Clock } from '../domain/clock.js';
-import { ConflictError, ValidationError } from '../domain/errors.js';
+import { ConflictError, NotFoundError, ValidationError } from '../domain/errors.js';
 import {
   duplicateCodeMessage,
+  eventNotFoundMessage,
   normaliseEventCode,
   type Event,
   type EventDetails,
@@ -31,6 +32,40 @@ export class EventService {
     return this.events.search({ startsFrom: this.clock.now() });
   }
 
+  /** @throws NotFoundError if there is no such event. */
+  getById(id: number): Event {
+    const event = this.events.findById(id);
+    if (!event) {
+      throw new NotFoundError(eventNotFoundMessage(id));
+    }
+    return event;
+  }
+
+  /**
+   * Applies a partial update under the same rules as creation.
+   * @throws NotFoundError | ValidationError | ConflictError
+   */
+  update(id: number, changes: Partial<EventDetails>): Event {
+    this.getById(id);
+
+    const code = changes.code === undefined ? undefined : normaliseEventCode(changes.code);
+    if (changes.startsAt) {
+      this.assertInFuture(changes.startsAt);
+    }
+    if (code) {
+      this.assertCodeIsFree(code, id);
+    }
+
+    return this.events.update(id, { ...changes, ...(code && { code }) })!;
+  }
+
+  /** @throws NotFoundError if there is no such event. */
+  delete(id: number): void {
+    if (!this.events.delete(id)) {
+      throw new NotFoundError(eventNotFoundMessage(id));
+    }
+  }
+
   private assertInFuture(startsAt: Date): void {
     if (startsAt.getTime() <= this.clock.now().getTime()) {
       throw new ValidationError('Event date and time must be in the future', [
@@ -39,8 +74,10 @@ export class EventService {
     }
   }
 
-  private assertCodeIsFree(code: string): void {
-    if (this.events.findByCode(code)) {
+  /** @param ownId the event being updated, which may keep its own code. */
+  private assertCodeIsFree(code: string, ownId?: number): void {
+    const holder = this.events.findByCode(code);
+    if (holder && holder.id !== ownId) {
       throw new ConflictError(duplicateCodeMessage(code));
     }
   }

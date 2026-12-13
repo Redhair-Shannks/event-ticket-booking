@@ -57,3 +57,16 @@ const eventBody = z.object({
 export const createEventSchema = eventBody.transform(
   ({ price, ...rest }): EventDetails => ({ ...rest, priceCents: price }),
 );
+
+/** Request body for updating an event: any non-empty subset of the fields. */
+export const updateEventSchema = eventBody
+  .partial()
+  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+    error: 'Provide at least one field to update',
+  })
+  .transform(
+    ({ price, ...rest }): Partial<EventDetails> => ({
+      ...rest,
+      ...(price !== undefined && { priceCents: price }),
+    }),
+  );

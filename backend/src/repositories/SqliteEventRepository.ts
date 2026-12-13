@@ -10,6 +10,19 @@ import {
   type EventSearchCriteria,
 } from '../domain/event.js';
 
+/** Column for each updatable field. Fixed here, so never built from user input. */
+const COLUMN_BY_FIELD: Record<keyof EventDetails, string> = {
+  code: 'code',
+  name: 'name',
+  venue: 'venue',
+  category: 'category',
+  startsAt: 'starts_at',
+  priceCents: 'price_cents',
+  seatsAvailable: 'seats_available',
+};
+
+const NOW_SQL = `strftime('%Y-%m-%dT%H:%M:%fZ', 'now')`;
+
 interface EventRow {
   id: number;
   code: string;
@@ -76,6 +89,34 @@ export class SqliteEventRepository implements EventRepository {
       .all(...params) as unknown as EventRow[];
     return rows.map(toEvent);
   }
+
+  update(id: number, changes: Partial<EventDetails>): Event | undefined {
+    const fields = (Object.keys(changes) as (keyof EventDetails)[]).filter(
+      (field) => changes[field] !== undefined,
+    );
+    const assignments = [...fields.map((field) => `${COLUMN_BY_FIELD[field]} = ?`), `updated_at = ${NOW_SQL}`];
+    const values = fields.map((field) => toSqlValue(changes[field]!));
+
+    try {
+      const result = this.db
+        .prepare(`UPDATE events SET ${assignments.join(', ')} WHERE id = ?`)
+        .run(...values, id);
+      return result.changes === 0 ? undefined : this.findById(id);
+    } catch (error) {
+      if (isUniqueConstraintError(error) && changes.code) {
+        throw new ConflictError(duplicateCodeMessage(changes.code));
+      }
+      throw error;
+    }
+  }
+
+  delete(id: number): boolean {
+    return this.db.prepare('DELETE FROM events WHERE id = ?').run(id).changes > 0;
+  }
+}
+
+function toSqlValue(value: EventDetails[keyof EventDetails]): SQLInputValue {
+  return value instanceof Date ? value.toISOString() : value;
 }
 
 function toEvent(row: EventRow): Event {

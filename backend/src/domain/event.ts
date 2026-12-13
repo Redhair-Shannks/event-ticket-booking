@@ -46,6 +46,17 @@ export interface EventRepository {
   findByCode(code: string): Event | undefined;
   /** Matching events ordered by start time, soonest first. */
   search(criteria: EventSearchCriteria): Event[];
+  /**
+   * Applies the given changes; returns undefined if the event does not exist.
+   * @throws ConflictError if the new code is already taken.
+   */
+  update(id: number, changes: Partial<EventDetails>): Event | undefined;
+  /** Returns false if there was nothing to delete. */
+  delete(id: number): boolean;
+}
+
+export function eventNotFoundMessage(id: number): string {
+  return `Event ${id} not found`;
 }
 
 /** Codes are unique regardless of case, so they are stored normalised. */
